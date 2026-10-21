@@ -27,7 +27,13 @@ if [ -n "${SOURCE_URL:-}" ]; then
 fi
 
 base_tag="nextcloud-base:${tags[0]}"
-docker build --pull -t "$base_tag" "$context"
+# The upstream Dockerfile downloads extensions from pecl.php.net, which fails intermittently.
+for attempt in 1 2 3; do
+    docker build --pull -t "$base_tag" "$context" && break
+    [ "$attempt" -lt 3 ] || exit 1
+    echo "upstream build failed (attempt $attempt), retrying in 3 minutes" >&2
+    sleep 180
+done
 docker build --build-arg "BASE_IMAGE=$base_tag" "${labels[@]}" -t "$image" "$here"
 
 latest_php="$(curl -fsS "https://www.php.net/releases/index.php?json&version=$php_minor" \
